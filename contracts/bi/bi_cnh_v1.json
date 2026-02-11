@@ -1,0 +1,60 @@
+{
+  "domain": "CNH",
+  "contract_type": "BI_CONTRACT",
+  "version": "v1",
+  "description": "Definición de modelo semántico para BI (tablas, medidas y relaciones).",
+  "bi_tools": [
+    "PowerBI",
+    "LookerStudio"
+  ],
+  "fact_tables": [
+    {
+      "name": "gold.resumen_produccion_mensual",
+      "friendly_name": "Producción Mensual",
+      "default_agg": "sum"
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "dim_fecha",
+      "friendly_name": "Calendario",
+      "key_column": "fecha",
+      "source": "TODO_DIM_FECHA_SOURCE"
+    },
+    {
+      "name": "dim_operador",
+      "friendly_name": "Operador",
+      "key_column": "operador",
+      "source": "TODO_DIM_OPERADOR_SOURCE"
+    }
+  ],
+  "relationships": [
+    {
+      "from_table": "gold.resumen_produccion_mensual",
+      "from_column": "fecha",
+      "to_table": "dim_fecha",
+      "to_column": "fecha",
+      "cardinality": "MANY_TO_ONE"
+    },
+    {
+      "from_table": "gold.resumen_produccion_mensual",
+      "from_column": "operador",
+      "to_table": "dim_operador",
+      "to_column": "operador",
+      "cardinality": "MANY_TO_ONE"
+    }
+  ],
+  "measures_semantic": {
+    "Total Petroleo (MBD)": "SUM(total_petroleo_mbd)",
+    "Total Gas (MMPCD)": "SUM(total_gas_mmpcd)",
+    "Declinacion Petroleo %": "CALC_TODO_DAX_O_SQL"
+  },
+  "security": {
+    "row_level_security": [
+      {
+        "role": "Operador_X",
+        "filter_expression": "operador = 'TODO_OPERADOR'"
+      }
+    ]
+  }
+}

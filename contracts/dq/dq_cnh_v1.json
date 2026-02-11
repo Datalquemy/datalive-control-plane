@@ -1,0 +1,78 @@
+{
+  "domain": "CNH",
+  "contract_type": "DATA_QUALITY_CONTRACT",
+  "version": "v1",
+  "description": "Reglas mínimas de calidad de datos para Bronze, Silver y Gold.",
+  "scope": {
+    "bronze_tables": [
+      "bronze.oil_production",
+      "bronze.gas_production"
+    ],
+    "silver_tables": [
+      "silver.produccion_diaria_unificada"
+    ],
+    "gold_tables": [
+      "gold.resumen_produccion_diaria",
+      "gold.resumen_produccion_mensual",
+      "gold.resumen_produccion_anual"
+    ]
+  },
+  "rules": [
+    {
+      "id": "DQ_BZ_001",
+      "stage": "BRONZE",
+      "table": "bronze.oil_production",
+      "level": "ROW",
+      "rule_type": "NO_NEGATIVE",
+      "columns": [
+        "petroleo_mbd",
+        "liquidos_mbd",
+        "condensado_mbd"
+      ],
+      "severity": "ERROR"
+    },
+    {
+      "id": "DQ_SV_001",
+      "stage": "SILVER",
+      "table": "silver.produccion_diaria_unificada",
+      "level": "DATASET",
+      "rule_type": "UNIQUE_PK",
+      "columns": [
+        "fecha",
+        "cuenca",
+        "ubicacion",
+        "campo",
+        "operador"
+      ],
+      "severity": "ERROR"
+    },
+    {
+      "id": "DQ_SV_002",
+      "stage": "SILVER",
+      "table": "silver.produccion_diaria_unificada",
+      "level": "ROW",
+      "rule_type": "RANGE_DATE",
+      "column": "fecha",
+      "min": "1960-01-01",
+      "max": "2025-01-01",
+      "severity": "ERROR"
+    },
+    {
+      "id": "DQ_SV_003",
+      "stage": "SILVER",
+      "table": "silver.produccion_diaria_unificada",
+      "level": "ROW",
+      "rule_type": "DOMAIN",
+      "column": "ubicacion",
+      "allowed_values": [
+        "Terrestre",
+        "Aguas someras"
+      ],
+      "severity": "WARN"
+    }
+  ],
+  "logging": {
+    "dq_log_table": "dq.dq_run_log",
+    "dq_metrics_table": "dq.dq_metrics"
+  }
+}

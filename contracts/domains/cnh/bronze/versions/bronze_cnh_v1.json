@@ -1,0 +1,131 @@
+{
+  "domain": "CNH",
+  "stage": "BRONZE",
+  "contract_type": "DATA_LAKE_CONTRACT",
+  "version": "v2",
+  "description": "Ingesta inmutable y tipado inicial para capa Bronze (oil y gas). Sin lógica de negocio ni deduplicación.",
+
+  "sources": [
+    {
+      "name": "oil_production_raw",
+      "system": "CNH",
+      "format": "CSV",
+      "uri_template": "${RAW_ROOT}/source=cnh/domain=oil/dataset=production/*.csv",
+      "delimiter": ",",
+      "header": true,
+      "encoding": "UTF-8"
+    },
+    {
+      "name": "gas_production_raw",
+      "system": "CNH",
+      "format": "CSV",
+      "uri_template": "${RAW_ROOT}/source=cnh/domain=gas/dataset=production/*.csv",
+      "delimiter": ",",
+      "header": true,
+      "encoding": "UTF-8"
+    }
+  ],
+
+  "targets": [
+    {
+      "name": "bronze_oil_production",
+      "dataset": "bronze",
+      "table": "oil_production",
+
+      "checkpoint_path": "${CHECKPOINT_ROOT}/bronze/source=cnh/domain=oil/dataset=production",
+
+      "watermark": {
+        "watermark_column": "fecha",
+        "mode": "append_only",
+        "lookback_days": 720
+      },
+
+      "audit_columns": [
+        {
+          "name": "ingestion_timestamp_utc",
+          "type": "TIMESTAMP",
+          "semantic": "INGESTION_TIMESTAMP_UTC"
+        },
+        {
+          "name": "source_filename",
+          "type": "STRING",
+          "semantic": "SOURCE_FILE_NAME"
+        }
+      ],
+
+      "partitioning": {
+        "type": "BY_DATE",
+        "column": "fecha",
+        "extra": {
+          "year_column": "year",
+          "month_column": "month"
+        }
+      },
+
+      "schema": {
+        "fecha": "DATE",
+        "cuenca": "STRING",
+        "ubicacion": "STRING",
+        "campo": "STRING",
+        "operador": "STRING",
+        "petroleo_mbd": "NUMERIC",
+        "liquidos_mbd": "NUMERIC",
+        "condensado_mbd": "NUMERIC"
+      }
+    },
+
+    {
+      "name": "bronze_gas_production",
+      "dataset": "bronze",
+      "table": "gas_production",
+
+      "checkpoint_path": "${CHECKPOINT_ROOT}/bronze/source=cnh/domain=gas/dataset=production",
+
+      "watermark": {
+        "watermark_column": "fecha",
+        "mode": "append_only",
+        "lookback_days": 720
+      },
+
+      "audit_columns": [
+        {
+          "name": "ingestion_timestamp_utc",
+          "type": "TIMESTAMP",
+          "semantic": "INGESTION_TIMESTAMP_UTC"
+        },
+        {
+          "name": "source_filename",
+          "type": "STRING",
+          "semantic": "SOURCE_FILE_NAME"
+        }
+      ],
+
+      "partitioning": {
+        "type": "BY_DATE",
+        "column": "fecha",
+        "extra": {
+          "year_column": "year",
+          "month_column": "month"
+        }
+      },
+
+      "schema": {
+        "fecha": "DATE",
+        "cuenca": "STRING",
+        "ubicacion": "STRING",
+        "campo": "STRING",
+        "operador": "STRING",
+        "gas_natural_sin_nitrogeno_mmpcd": "NUMERIC",
+        "nitrogeno_mmpcd": "NUMERIC"
+      }
+    }
+  ],
+
+  "data_quality_rules": {
+    "keep_all_rows": true,
+    "type_cast_mode": "PERMISSIVE",
+    "on_error": "QUARANTINE",
+    "quarantine_table": "dq.bronze_quarantine",
+    "log_table": "dq.dq_run_log_bronze"
+  }
+}

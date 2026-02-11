@@ -1,0 +1,67 @@
+{
+  "domain": "CNH",
+  "stage": "GOLD",
+  "contract_type": "DATA_LAKE_CONTRACT",
+  "version": "v1",
+  "description": "Definición de marts diarios, mensuales y anuales para consumo BI.",
+  "source": {
+    "ref_table": "silver.produccion_diaria_unificada"
+  },
+  "views": {
+    "daily": {
+      "target_table": "gold.resumen_produccion_diaria",
+      "group_by": [
+        "fecha"
+      ],
+      "measures": {
+        "total_petroleo_mbd": "SUM(petroleo_mbd)",
+        "total_gas_mmpcd": "SUM(gas_mmpcd)",
+        "total_condensado_mbd": "SUM(condensado_mbd)"
+      },
+      "extra_kpis": {
+        "top_10_campos_petroleo_dia": "RANK_BY(SUM(petroleo_mbd), campo, 10)",
+        "top_10_campos_gas_dia": "RANK_BY(SUM(gas_mmpcd), campo, 10)",
+        "top_3_operadores_dia": "RANK_BY(SUM(petroleo_mbd), operador, 3)"
+      }
+    },
+    "monthly": {
+      "target_table": "gold.resumen_produccion_mensual",
+      "group_by": [
+        "EXTRACT(YEAR FROM fecha) AS anio",
+        "EXTRACT(MONTH FROM fecha) AS mes",
+        "cuenca",
+        "ubicacion",
+        "operador"
+      ],
+      "measures": {
+        "total_petroleo_mbd": "SUM(petroleo_mbd)",
+        "total_gas_mmpcd": "SUM(gas_mmpcd)",
+        "total_condensado_mbd": "SUM(condensado_mbd)"
+      },
+      "window_kpis": [
+        "MoM"
+      ]
+    },
+    "annual": {
+      "target_table": "gold.resumen_produccion_anual",
+      "group_by": [
+        "EXTRACT(YEAR FROM fecha) AS anio",
+        "cuenca",
+        "ubicacion",
+        "operador"
+      ],
+      "measures": {
+        "total_petroleo_mbd": "SUM(petroleo_mbd)",
+        "total_gas_mmpcd": "SUM(gas_mmpcd)",
+        "total_condensado_mbd": "SUM(condensado_mbd)"
+      },
+      "window_kpis": [
+        "YoY"
+      ],
+      "extra_kpis": {
+        "tasa_declive_petroleo_pct": "DECLINE_RATE(total_petroleo_mbd)",
+        "tasa_declive_gas_pct": "DECLINE_RATE(total_gas_mmpcd)"
+      }
+    }
+  }
+}

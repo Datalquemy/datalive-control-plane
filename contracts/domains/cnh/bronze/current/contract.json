@@ -1,0 +1,217 @@
+{
+  "domain": "CNH",
+  "stage": "BRONZE",
+  "contract_type": "DATA_LAKE_CONTRACT",
+  "version": "v5.1",
+  "description": "Ingesta incremental Append-Only con Manifest Table. Inmutabilidad garantizada (Bronze) sin lógica de negocio ni deduplicación. (v5.1: file-manifest + claim/commit + auditoría ampliada; conserva temporalidad mensual explícita + particionado no-diario).",
+  "metadata": {
+    "fingerprint_strength": "medium",
+    "notes": "Proxy fingerprint via (source_filename, file_modified_at). Implementación estricta de Claim & Commit mediante manifest table. El hash/etag es recomendado si se requiere fingerprint fuerte."
+  },
+  "load_config": {
+    "strategy": "incremental",
+    "mode": "file_manifest",
+    "incremental_strategy": "append",
+    "manifest_management": {
+      "manifest_table": "dq.bronze_cnh_manifest",
+      "identity_keys": [
+        "source_filename",
+        "file_modified_at"
+      ],
+      "status_codes": [
+        "pending",
+        "processing",
+        "processed",
+        "failed"
+      ],
+      "enforce_idempotency": "strict",
+      "claim_commit_protocol": "claim_then_commit"
+    },
+    "ingestion_metadata": {
+      "required_logical_fields": [
+        "FILE_NAME",
+        "FILE_MODIFIED_TIME"
+      ],
+      "provider_field_map": {
+        "gcp_bigquery": {
+          "FILE_NAME": "_FILE_NAME",
+          "FILE_MODIFIED_TIME": "_FILE_MODIFIED_TIME"
+        },
+        "aws_athena": {
+          "FILE_NAME": "s3_object_key",
+          "FILE_MODIFIED_TIME": "s3_last_modified"
+        },
+        "azure_synapse": {
+          "FILE_NAME": "blob_name",
+          "FILE_MODIFIED_TIME": "blob_last_modified"
+        }
+      },
+      "error_handling": "fail_fast",
+      "reprocess_window_months": 24
+    }
+  },
+  "sources": [
+    {
+      "name": "oil_production_raw",
+      "system": "CNH",
+      "format": "CSV",
+      "uri_template": "${RAW_ROOT}/source=cnh/domain=oil/dataset=production/*.csv",
+      "delimiter": ",",
+      "header": true,
+      "encoding": "UTF-8"
+    },
+    {
+      "name": "gas_production_raw",
+      "system": "CNH",
+      "format": "CSV",
+      "uri_template": "${RAW_ROOT}/source=cnh/domain=gas/dataset=production/*.csv",
+      "delimiter": ",",
+      "header": true,
+      "encoding": "UTF-8"
+    }
+  ],
+  "targets": [
+    {
+      "name": "bronze_oil_production",
+      "dataset": "bronze",
+      "table": "oil_production",
+      "checkpoint_path": "${CHECKPOINT_ROOT}/bronze/source=cnh/domain=oil/dataset=production",
+      "watermark": {
+        "watermark_column": "fecha",
+        "mode": "append_only",
+        "lookback_days": 720,
+        "lookback_months": 24,
+        "lookback_days_deprecated": 720,
+        "status": "legacy_fallback_only"
+      },
+      "audit_columns": [
+        {
+          "name": "ingestion_timestamp_utc",
+          "type": "TIMESTAMP",
+          "semantic": "INGESTION_TIMESTAMP_UTC"
+        },
+        {
+          "name": "source_filename",
+          "type": "STRING",
+          "semantic": "SOURCE_FILE_NAME"
+        },
+        {
+          "name": "run_id",
+          "type": "STRING",
+          "semantic": "DBT_INVOCATION_ID"
+        },
+        {
+          "name": "file_fingerprint",
+          "type": "STRING",
+          "semantic": "TECH_HASH_ID"
+        }
+      ],
+      "partitioning": {
+        "type": "BY_YEAR_MONTH",
+        "column": "fecha",
+        "extra": {
+          "year_column": "year",
+          "month_column": "month"
+        }
+      },
+      "schema": {
+        "fecha": "DATE",
+        "cuenca": "STRING",
+        "ubicacion": "STRING",
+        "campo": "STRING",
+        "operador": "STRING",
+        "petroleo_mbd": "NUMERIC",
+        "liquidos_mbd": "NUMERIC",
+        "condensado_mbd": "NUMERIC"
+      },
+      "checkpoint_mode": "manifest_table_primary_checkpoint_path_secondary"
+    },
+    {
+      "name": "bronze_gas_production",
+      "dataset": "bronze",
+      "table": "gas_production",
+      "checkpoint_path": "${CHECKPOINT_ROOT}/bronze/source=cnh/domain=gas/dataset=production",
+      "watermark": {
+        "watermark_column": "fecha",
+        "mode": "append_only",
+        "lookback_days": 720,
+        "lookback_months": 24,
+        "lookback_days_deprecated": 720,
+        "status": "legacy_fallback_only"
+      },
+      "audit_columns": [
+        {
+          "name": "ingestion_timestamp_utc",
+          "type": "TIMESTAMP",
+          "semantic": "INGESTION_TIMESTAMP_UTC"
+        },
+        {
+          "name": "source_filename",
+          "type": "STRING",
+          "semantic": "SOURCE_FILE_NAME"
+        },
+        {
+          "name": "run_id",
+          "type": "STRING",
+          "semantic": "DBT_INVOCATION_ID"
+        },
+        {
+          "name": "file_fingerprint",
+          "type": "STRING",
+          "semantic": "TECH_HASH_ID"
+        }
+      ],
+      "partitioning": {
+        "type": "BY_YEAR_MONTH",
+        "column": "fecha",
+        "extra": {
+          "year_column": "year",
+          "month_column": "month"
+        }
+      },
+      "schema": {
+        "fecha": "DATE",
+        "cuenca": "STRING",
+        "ubicacion": "STRING",
+        "campo": "STRING",
+        "operador": "STRING",
+        "gas_natural_sin_nitrogeno_mmpcd": "NUMERIC",
+        "nitrogeno_mmpcd": "NUMERIC"
+      },
+      "checkpoint_mode": "manifest_table_primary_checkpoint_path_secondary"
+    }
+  ],
+  "data_quality_rules": {
+    "keep_all_rows": true,
+    "type_cast_mode": "PERMISSIVE",
+    "on_error": "QUARANTINE",
+    "quarantine_table": "dq.bronze_quarantine",
+    "log_table": "dq.dq_run_log_bronze"
+  },
+  "time_defaults": {
+    "grain": "MONTH",
+    "semantics": "REFERENCE_START_OF_MONTH",
+    "column": "fecha",
+    "reference_day": 1
+  },
+  "contract_enums": {
+    "partitioning.type": [
+      {
+        "name": "BY_YEAR_MONTH",
+        "meaning": "Partition by year/month derived from a period date column (monthly grain)."
+      },
+      {
+        "name": "BY_DATE_DAY",
+        "meaning": "Partition by full date (daily grain)."
+      },
+      {
+        "name": "BY_COLUMNS",
+        "meaning": "Partition by explicit columns list (generic)."
+      },
+      {
+        "name": "NONE",
+        "meaning": "No partitions."
+      }
+    ]
+  }
+}

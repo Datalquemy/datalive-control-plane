@@ -1,0 +1,122 @@
+{
+  "domain": "CNH",
+  "stage": "SILVER",
+  "contract_type": "DATA_LAKE_CONTRACT",
+  "version": "v2.3",
+  "description": "Dataset unificado y limpio de producción mensual (oil + gas). Base para Gold-BI y Gold-ML.",
+  "grain": "monthly",
+
+  "inputs": [
+    { "ref_table": "bronze.oil_production", "alias": "oil" },
+    { "ref_table": "bronze.gas_production", "alias": "gas" }
+  ],
+
+  "target": {
+    "dataset": "silver",
+    "table": "production_unified_monthly",
+    "uri_template": "${SILVER_ROOT}/source=cnh/domain=hydrocarbons/dataset=production_unified_monthly/",
+    "partitioning": {
+      "type": "BY_YEAR_MONTH",
+      "columns": ["anio", "mes"],
+      "path_keys": ["anio", "mes"]
+    },
+    "clustering": ["campo", "operador"]
+  },
+
+  "keys": {
+    "primary_key": ["anio", "mes", "cuenca", "ubicacion", "campo", "operador"]
+  },
+
+  "normalization": {
+    "note": "CRITICAL: Apply normalization BEFORE JOIN, on both input DFs (oil and gas).",
+    "function_semantic": "NORMALIZE_KEY",
+    "definition": "NORMALIZE_KEY(x) := UPPER(TRIM(x))",
+    "apply_to": ["cuenca", "ubicacion", "campo", "operador"]
+  },
+
+  "merge": {
+    "mode": "UPSERT",
+    "match_on": ["anio", "mes", "cuenca", "ubicacion", "campo", "operador"],
+    "deduplicate_inputs": true,
+    "dedupe_tie_breaker": {
+      "order_by": ["_ingestion_timestamp_utc DESC", "_source_filename DESC"],
+      "note": "Si hay duplicados para la misma PK, gana el registro más reciente por auditoría."
+    }
+  },
+
+  "join": {
+    "type": "FULL_OUTER",
+    "keys": ["anio", "mes", "cuenca", "ubicacion", "campo", "operador"]
+  },
+
+  "transformations_semantic": [
+    {
+      "output": "anio",
+      "rule": "COALESCE(oil.anio, gas.anio, YEAR(oil.fecha), YEAR(gas.fecha))",
+      "note": "Robusto ante engines donde anio/mes no estén como columnas físicas."
+    },
+    {
+      "output": "mes",
+      "rule": "COALESCE(oil.mes, gas.mes, MONTH(oil.fecha), MONTH(gas.fecha))",
+      "note": "Robusto ante engines donde anio/mes no estén como columnas físicas."
+    },
+    {
+      "output": "fecha",
+      "rule": "DATE_FROM_YEAR_MONTH(anio, mes, day=1)",
+      "note": "Función semántica: el motor (Spark/SQL/DF) define la implementación."
+    },
+
+    {
+      "output": "cuenca",
+      "rule": "NORMALIZE_KEY(COALESCE(oil.cuenca, gas.cuenca))"
+    },
+    {
+      "output": "ubicacion",
+      "rule": "NORMALIZE_KEY(COALESCE(oil.ubicacion, gas.ubicacion))"
+    },
+    {
+      "output": "campo",
+      "rule": "NORMALIZE_KEY(COALESCE(oil.campo, gas.campo))"
+    },
+    {
+      "output": "operador",
+      "rule": "NORMALIZE_KEY(COALESCE(oil.operador, gas.operador))"
+    },
+
+    { "output": "petroleo_mbd", "rule": "COALESCE(oil.petroleo_mbd, 0)" },
+    { "output": "liquidos_mbd", "rule": "COALESCE(oil.liquidos_mbd, 0)" },
+    { "output": "condensado_mbd", "rule": "COALESCE(oil.condensado_mbd, 0)" },
+
+    { "output": "gas_mmpcd", "rule": "COALESCE(gas.gas_natural_sin_nitrogeno_mmpcd, 0)" },
+    { "output": "nitrogeno_mmpcd", "rule": "COALESCE(gas.nitrogeno_mmpcd, 0)" },
+
+    {
+      "output": "total_liquidos_equivalentes",
+      "rule": "petroleo_mbd + condensado_mbd"
+    }
+  ],
+
+  "audit_columns": [
+    { "name": "_ingestion_timestamp_utc", "semantic": "INGESTION_TIMESTAMP_UTC" },
+    { "name": "_source_filename", "semantic": "SOURCE_FILENAME" },
+    { "name": "_batch_id", "semantic": "BATCH_ID" }
+  ],
+
+  "business_rules": {
+    "grain_validation": "CNH publica mensualmente; la fecha representa el primer día del mes.",
+    "year_range": { "min": 1960, "max": null },
+    "ubicacion_allowed": ["TERRESTRE", "AGUAS SOMERAS"],
+    "note": "Allowed values must match normalization output (UPPER/TRIM)."
+  },
+
+  "data_quality_rules": {
+    "check_uniqueness_on_pk": true,
+    "reject_negative_measures": true,
+    "null_checks": ["anio", "mes", "campo", "operador"],
+    "log_table": "dq.dq_run_log_silver"
+  },
+
+  "downstream_dependencies": {
+    "feeds": ["gold_cnh_bi_v1", "gold_cnh_ml_v1 (future)"]
+  }
+}

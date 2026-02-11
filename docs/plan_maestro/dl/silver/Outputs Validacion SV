@@ -1,0 +1,154 @@
+Outputs Validacion SV
+1️⃣ Conteos Bronze vs Silver
+1.1 Oil – Bronze vs Silver
+
+-- Comparar número de filas Oil Bronze vs Silver
+SELECT 'bronze_oil' AS tabla, COUNT(*) AS n_filas
+FROM `da-port-cnh-dev.cnh_bronze.oil_production_bz`
+UNION ALL
+SELECT 'silver_oil' AS tabla, COUNT(*) AS n_filas
+FROM `da-port-cnh-dev.cnh_silver.oil_production_sv`;
+
+Fila	tabla	n_filas
+1	silver_oil	210905
+2	bronze_oil	210905
+
+1.2 Gas – Bronze vs Silver
+
+-- Comparar número de filas Gas Bronze vs Silver
+SELECT 'bronze_gas' AS tabla, COUNT(*) AS n_filas
+FROM `da-port-cnh-dev.cnh_bronze.gas_production_bz`
+UNION ALL
+SELECT 'silver_gas' AS tabla, COUNT(*) AS n_filas
+FROM `da-port-cnh-dev.cnh_silver.gas_production_sv`;
+
+
+Fila	tabla	n_filas
+1	silver_gas	210906
+2	bronze_gas	210906
+
+2️⃣ Revisar nulos → ahora deben estar en 0
+
+2.1 Nulos en métricas Oil Silver
+
+
+SELECT
+  COUNTIF(petroleo_mbd IS NULL)   AS n_null_petroleo_mbd,
+  COUNTIF(liquidos_mbd IS NULL)   AS n_null_liquidos_mbd,
+  COUNTIF(condensado_mbd IS NULL) AS n_null_condensado_mbd
+FROM `da-port-cnh-dev.cnh_silver.oil_production_sv`;
+
+0
+
+2.2 Nulos en métricas Gas Silver
+SELECT
+  COUNTIF(gas_natural_sin_nitrogeno_mmpcd IS NULL) AS n_null_gas_nat_sin_n2,
+  COUNTIF(nitrogeno_mmpcd IS NULL)                 AS n_null_nitrogeno
+FROM `da-port-cnh-dev.cnh_silver.gas_production_sv`;
+
+0
+
+2.3 Nulos en métricas de produccion_unificada_sv
+
+SELECT
+  COUNTIF(petroleo_mbd IS NULL)   AS n_null_petroleo_mbd,
+  COUNTIF(liquidos_mbd IS NULL)   AS n_null_liquidos_mbd,
+  COUNTIF(condensado_mbd IS NULL) AS n_null_condensado_mbd,
+  COUNTIF(gas_natural_sin_nitrogeno_mmpcd IS NULL) AS n_null_gas_nat_sin_n2,
+  COUNTIF(nitrogeno_mmpcd IS NULL)                 AS n_null_nitrogeno
+FROM `da-port-cnh-dev.cnh_silver.produccion_unificada_sv`;
+
+Fila	n_null_petroleo_mbd	n_null_liquidos_mbd	n_null_condensado_mbd	n_null_gas_nat_sin_n2	n_null_nitrogeno
+1	1	1	1	0	0
+
+  COUNTIF(petroleo_mbd IS NULL)   AS n_null_petroleo_mbd,
+  COUNTIF(liquidos_mbd IS NULL)   AS n_null_liquidos_mbd,
+  COUNTIF(condensado_mbd
+
+  La consulta que tienes ya está bien para ver las filas donde petroleo_mbd es NULL:
+SELECT
+  *
+FROM `da-port-cnh-dev.cnh_silver.produccion_unificada_sv`
+WHERE petroleo_mbd IS NULL;
+
+Si quieres verla más “quirúrgica” y entender si traen gas o no, te propongo estas dos:
+
+1️⃣ Ver las filas con petroleo_mbd nulo pero sí hay gas
+SELECT
+  fecha,
+  cuenca,
+  ubicacion,
+  campo,
+  operador,
+  petroleo_mbd,
+  liquidos_mbd,
+  condensado_mbd,
+  gas_natural_sin_nitrogeno_mmpcd,
+  nitrogeno_mmpcd
+FROM `da-port-cnh-dev.cnh_silver.produccion_unificada_sv`
+WHERE petroleo_mbd IS NULL
+  AND (
+    gas_natural_sin_nitrogeno_mmpcd IS NOT NULL
+    OR nitrogeno_mmpcd IS NOT NULL
+  )
+LIMIT 200;
+
+👉 Estas filas deberían ser las que vienen del lado Gas, donde es normal que petroleo_mbd esté en NULL.
+
+2️⃣ Ver las filas donde todo está en NULL (esto sí sería raro)
+SELECT
+  fecha,
+  cuenca,
+  ubicacion,
+  campo,
+  operador,
+  petroleo_mbd,
+  liquidos_mbd,
+  condensado_mbd,
+  gas_natural_sin_nitrogeno_mmpcd,
+  nitrogeno_mmpcd
+FROM `da-port-cnh-dev.cnh_silver.produccion_unificada_sv`
+WHERE petroleo_mbd IS NULL
+  AND liquidos_mbd IS NULL
+  AND condensado_mbd IS NULL
+  AND gas_natural_sin_nitrogeno_mmpcd IS NULL
+  AND nitrogeno_mmpcd IS NULL
+LIMIT 200;
+
+👉 Si este query regresa 0 filas, perfecto: todos los nulos de petróleo son simplemente registros de gas.
+
+Se queda el nulo, trae datos de gas
+
+
+3️⃣ Verificar unicidad de la clave en produccion_unificada_sv
+3.1 Buscar duplicados por clave de negocio
+SELECT
+  fecha,
+  cuenca,
+  ubicacion,
+  campo,
+  operador,
+  COUNT(*) AS n_filas
+FROM `da-port-cnh-dev.cnh_silver.produccion_unificada_sv`
+GROUP BY
+  fecha,
+  cuenca,
+  ubicacion,
+  campo,
+  operador
+HAVING COUNT(*) > 1;
+
+no hay regustro duplicados
+
+
+3.2 Comprobación rápida con conteos
+Opcional, pero deja redondo el cierre:
+SELECT
+  COUNT(*) AS total_filas,
+  COUNT(DISTINCT CONCAT(CAST(fecha AS STRING), '|', cuenca, '|', ubicacion, '|', campo, '|', operador))
+    AS total_claves_unicas
+FROM `da-port-cnh-dev.cnh_silver.produccion_unificada_sv`;
+
+Fila	total_filas	total_claves_unicas
+1	210906	210906
+

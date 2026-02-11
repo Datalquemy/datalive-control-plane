@@ -1,0 +1,70 @@
+{
+  "domain": "MOVILIDAD",
+  "contract_type": "DOMAIN_DATA_CONTRACT",
+  "version": "v1",
+  "description": "Contrato de dominio para datos de movilidad urbana (plantilla).",
+  "grain": [
+    "fecha",
+    "hora",
+    "interseccion",
+    "sentido"
+  ],
+  "time": {
+    "date_column": "fecha",
+    "calendar_levels": [ "day", "month", "year" ]
+  },
+  "dimensions": {
+    "fecha": {
+      "type": "DATE",
+      "description": "Fecha de la observación."
+    },
+    "hora": {
+      "type": "STRING",
+      "description": "Hora o franja horaria."
+    },
+    "interseccion": {
+      "type": "STRING",
+      "description": "Nombre o ID del cruce."
+    },
+    "sentido": {
+      "type": "STRING",
+      "description": "Dirección del flujo vehicular."
+    }
+  },
+  "measures": {
+    "conteo_vehiculos": {
+      "type": "NUMERIC",
+      "agg": "sum",
+      "unit": "VEHICULOS",
+      "description": "Cantidad de vehículos en la observación.",
+      "null_as": 0
+    },
+    "velocidad_promedio_kmh": {
+      "type": "NUMERIC",
+      "agg": "avg",
+      "unit": "KM/H",
+      "description": "Velocidad promedio estimada.",
+      "null_as": 0
+    }
+  },
+  "business_rules": {
+    "fecha_range": {
+      "min": "TODO_MIN_DATE",
+      "max": "TODO_MAX_DATE"
+    },
+    "no_negative_measures": [
+      "conteo_vehiculos",
+      "velocidad_promedio_kmh"
+    ],
+    "primary_key": [
+      "fecha",
+      "hora",
+      "interseccion",
+      "sentido"
+    ]
+  },
+  "default_gold_views": [
+    "daily",
+    "monthly"
+  ]
+}

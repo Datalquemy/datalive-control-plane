@@ -1,0 +1,25 @@
+{
+  "domain": "CNH",
+  "contract_type": "METADATA_CONTRACT",
+  "version": "v1",
+  "description": "Metadatos de gobierno para datasets clave.",
+  "datasets": [
+    {
+      "name": "silver.produccion_diaria_unificada",
+      "owner": "DatAlquemy",
+      "steward": "TODO_PERSONA",
+      "sensitivity": "INTERNAL",
+      "pii_level": "NONE",
+      "sla": {
+        "availability": "99.0%",
+        "refresh_frequency": "DAILY"
+      },
+      "tags": [
+        "cnh",
+        "oil",
+        "gas",
+        "produccion_diaria"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "domain": "CNH",
+  "stage": "BRONZE",
+  "contract_type": "DATA_LAKE_CONTRACT",
+  "version": "v1",
+  "description": "Definición de ingesta y tipado inicial para capas Bronze (oil y gas).",
+  "sources": [
+    {
+      "name": "oil_production_raw",
+      "system": "CNH",
+      "format": "CSV",
+      "uri_template": "RAW_PATH_TODO/oil/*.csv",
+      "delimiter": ",",
+      "header": true,
+      "encoding": "UTF-8"
+    },
+    {
+      "name": "gas_production_raw",
+      "system": "CNH",
+      "format": "CSV",
+      "uri_template": "RAW_PATH_TODO/gas/*.csv",
+      "delimiter": ",",
+      "header": true,
+      "encoding": "UTF-8"
+    }
+  ],
+  "targets": [
+    {
+      "name": "bronze_oil_production",
+      "dataset": "bronze",
+      "table": "oil_production",
+      "partitioning": {
+        "type": "BY_DATE",
+        "column": "fecha",
+        "extra": {
+          "year_column": "year",
+          "month_column": "month"
+        }
+      },
+      "clustering": [
+        "campo",
+        "operador"
+      ],
+      "schema": {
+        "fecha": "DATE",
+        "cuenca": "STRING",
+        "ubicacion": "STRING",
+        "campo": "STRING",
+        "operador": "STRING",
+        "petroleo_mbd": "NUMERIC",
+        "liquidos_mbd": "NUMERIC",
+        "condensado_mbd": "NUMERIC"
+      }
+    },
+    {
+      "name": "bronze_gas_production",
+      "dataset": "bronze",
+      "table": "gas_production",
+      "partitioning": {
+        "type": "BY_DATE",
+        "column": "fecha",
+        "extra": {
+          "year_column": "year",
+          "month_column": "month"
+        }
+      },
+      "clustering": [
+        "campo",
+        "operador"
+      ],
+      "schema": {
+        "fecha": "DATE",
+        "cuenca": "STRING",
+        "ubicacion": "STRING",
+        "campo": "STRING",
+        "operador": "STRING",
+        "gas_natural_sin_nitrogeno_mmpcd": "NUMERIC",
+        "nitrogeno_mmpcd": "NUMERIC"
+      }
+    }
+  ],
+  "data_quality_rules": {
+    "keep_all_rows": true,
+    "reject_negative_measures": true,
+    "type_cast_mode": "STRICT",
+    "log_table": "dq.dq_run_log_bronze"
+  }
+}

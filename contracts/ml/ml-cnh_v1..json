@@ -1,0 +1,44 @@
+{
+  "domain": "CNH",
+  "contract_type": "ML_CONTRACT",
+  "version": "v1",
+  "description": "Definición de modelo de pronóstico de producción.",
+  "problem_type": "TIME_SERIES_FORECAST",
+  "source_table": "gold.resumen_produccion_mensual",
+  "target_columns": [
+    "total_petroleo_mbd",
+    "total_gas_mmpcd"
+  ],
+  "time_column": "fecha_referencia_TODO",
+  "id_columns": [
+    "cuenca",
+    "ubicacion",
+    "operador"
+  ],
+  "feature_columns": [
+    "total_petroleo_mbd",
+    "total_gas_mmpcd",
+    "total_condensado_mbd",
+    "tasa_declive_petroleo_pct",
+    "tasa_declive_gas_pct"
+  ],
+  "algorithms_allowed": [
+    "ARIMA",
+    "PROPHET",
+    "XGBOOST_TODO"
+  ],
+  "metrics": [
+    "MAE",
+    "RMSE",
+    "MAPE"
+  ],
+  "training": {
+    "frequency": "MONTHLY",
+    "window": "36M",
+    "validation_strategy": "TIME_SPLIT"
+  },
+  "serving": {
+    "endpoint_name": "cnh_forecast_api_TODO",
+    "max_latency_ms": 500
+  }
+}

@@ -1,0 +1,201 @@
+{
+  "domain": "CNH",
+  "stage": "SILVER",
+  "contract_type": "DATA_LAKE_CONTRACT",
+  "version": "v3.1",
+  "description": "Dataset unificado y limpio de producción mensual (oil + gas). Base para Gold-BI y Gold-ML. (Semántica temporal explícita). v3.1 agrega Surrogate Key para MERGE/tests e integridad por catálogo (REJECT) sin alterar el grain/PK lógico v3.0.",
+  "inputs": [
+    { "ref_table": "bronze.oil_production", "alias": "oil" },
+    { "ref_table": "bronze.gas_production", "alias": "gas" },
+    {
+      "ref_table": "cnh_silver.cat_campos_cnh",
+      "alias": "catalog",
+      "purpose": "genealogy_enforcement",
+      "note": "Seed gobernado por dbt. Se usa para canonicalizar dimensiones y rechazar campo fuera de dominio (INNER JOIN)."
+    }
+  ],
+  "target": {
+    "dataset": "silver",
+    "table": "production_unified_monthly",
+    "uri_template": "${SILVER_ROOT}/source=cnh/domain=hydrocarbons/dataset=production_unified_monthly/",
+    "partitioning": {
+      "type": "BY_YEAR_MONTH",
+      "columns": ["anio", "mes"],
+      "path_keys": ["anio", "mes"]
+    },
+    "clustering": ["campo", "operador"],
+    "incremental": {
+      "watermark_column": "fecha",
+      "mode": "UPSERT",
+      "lookback_months": 24,
+      "note": "Para re-procesar meses recientes ante correcciones tardías; ajuste según comportamiento real del origen."
+    }
+  },
+  "keys": {
+    "primary_key": ["anio", "mes", "cuenca", "ubicacion", "campo", "operador"],
+    "surrogate_key": {
+      "name": "id_registro_unico",
+      "hash_type": "SHA256",
+      "components": ["anio", "mes", "cuenca", "ubicacion", "campo", "operador"],
+      "note": "Surrogate key para unique_key en MERGE y tests de unicidad/not_null (no constraint físico de BigQuery)."
+    }
+  },
+  "normalization": {
+    "note": "CRITICAL: Apply normalization BEFORE JOIN, on both input DFs (oil and gas).",
+    "function_semantic": "NORMALIZE_KEY",
+    "definition": "NORMALIZE_KEY(x) := UPPER(TRIM(x))",
+    "apply_to": ["cuenca", "ubicacion", "campo", "operador"]
+  },
+  "catalog_enforcement": {
+    "join_key": "campo",
+    "join_type": "INNER",
+    "policy": "REJECT_OUT_OF_DOMAIN",
+    "canonical_dimensions_from_catalog": ["cuenca", "ubicacion"],
+    "note": "Si campo no existe en cat_campos_cnh => el registro NO entra a Silver. cuenca/ubicacion se toman del catálogo como valores canónicos."
+  },
+  "merge": {
+    "mode": "UPSERT",
+    "match_on": ["anio", "mes", "cuenca", "ubicacion", "campo", "operador"],
+    "deduplicate_inputs": true,
+    "dedupe_tie_breaker": {
+      "order_by": ["_ingestion_timestamp_utc DESC", "_source_filename DESC"],
+      "note": "Si hay duplicados para la misma PK, gana el registro más reciente por auditoría."
+    },
+    "unique_key": "id_registro_unico",
+    "note": "v3.1: el MERGE usa surrogate key; el grain/PK lógico permanece igual."
+  },
+  "join": {
+    "type": "FULL_OUTER",
+    "keys": ["anio", "mes", "cuenca", "ubicacion", "campo", "operador"]
+  },
+  "transformations_semantic": [
+    {
+      "output": "anio",
+      "rule": "COALESCE(oil.anio, gas.anio, YEAR(oil.fecha), YEAR(gas.fecha))",
+      "note": "Robusto ante engines donde anio/mes no estén como columnas físicas."
+    },
+    {
+      "output": "mes",
+      "rule": "COALESCE(oil.mes, gas.mes, MONTH(oil.fecha), MONTH(gas.fecha))",
+      "note": "Robusto ante engines donde anio/mes no estén como columnas físicas."
+    },
+    {
+      "output": "fecha",
+      "rule": "DATE_FROM_YEAR_MONTH(anio, mes, day=1)",
+      "note": "Función semántica: el motor (Spark/SQL/DF) define la implementación."
+    },
+
+    {
+      "output": "campo",
+      "rule": "NORMALIZE_KEY(COALESCE(oil.campo, gas.campo))"
+    },
+    {
+      "output": "operador",
+      "rule": "NORMALIZE_KEY(COALESCE(oil.operador, gas.operador))"
+    },
+
+    {
+      "output": "cuenca",
+      "rule": "NORMALIZE_KEY(catalog.cuenca)",
+      "note": "v3.1: canonical desde catálogo."
+    },
+    {
+      "output": "ubicacion",
+      "rule": "NORMALIZE_KEY(catalog.ubicacion)",
+      "note": "v3.1: canonical desde catálogo."
+    },
+
+    {
+      "output": "petroleo_mbd",
+      "rule": "COALESCE(oil.petroleo_mbd, 0)"
+    },
+    {
+      "output": "liquidos_mbd",
+      "rule": "COALESCE(oil.liquidos_mbd, 0)"
+    },
+    {
+      "output": "condensado_mbd",
+      "rule": "COALESCE(oil.condensado_mbd, 0)"
+    },
+    {
+      "output": "gas_mmpcd",
+      "rule": "COALESCE(gas.gas_natural_sin_nitrogeno_mmpcd, 0)"
+    },
+    {
+      "output": "nitrogeno_mmpcd",
+      "rule": "COALESCE(gas.nitrogeno_mmpcd, 0)"
+    },
+    {
+      "output": "total_liquidos_equivalentes",
+      "rule": "petroleo_mbd + condensado_mbd"
+    },
+
+    {
+      "output": "_ingestion_timestamp_utc",
+      "rule": "GREATEST(oil.ingestion_timestamp_utc, gas.ingestion_timestamp_utc)",
+      "note": "Derivado de columnas de auditoría en Bronze."
+    },
+    {
+      "output": "_source_filename",
+      "rule": "COALESCE(oil.source_filename, gas.source_filename)",
+      "note": "Si ambos existen, el motor puede elegir el más reciente o concatenar (decisión de implementación)."
+    },
+
+    {
+      "output": "id_registro_unico",
+      "rule": "SHA256(CONCAT_WS('|', CAST(anio AS STRING), LPAD(CAST(mes AS STRING), 2, '0'), cuenca, ubicacion, campo, operador))",
+      "note": "v3.1: surrogate key determinística basada en PK lógica canonicalizada."
+    }
+  ],
+  "audit_columns": [
+    { "name": "_ingestion_timestamp_utc", "semantic": "INGESTION_TIMESTAMP_UTC" },
+    { "name": "_source_filename", "semantic": "SOURCE_FILENAME" },
+    { "name": "_batch_id", "semantic": "BATCH_ID" }
+  ],
+  "business_rules": {
+    "grain_validation": "CNH publica mensualmente; la fecha representa el primer día del mes.",
+    "year_range": { "min": 1960, "max": null },
+    "ubicacion_allowed": ["TERRESTRE", "AGUAS SOMERAS"],
+    "note": "Allowed values must match normalization output (UPPER/TRIM)."
+  },
+  "data_quality_rules": {
+    "check_uniqueness_on_pk": true,
+    "reject_negative_measures": true,
+    "null_checks": ["anio", "mes", "campo", "operador", "id_registro_unico"],
+    "log_table": "dq.dq_run_log_silver"
+  },
+  "downstream_dependencies": {
+    "feeds": ["gold_cnh_bi_v1", "gold_cnh_ml_v1 (future)"]
+  },
+  "time": {
+    "grain": "MONTH",
+    "column": "fecha",
+    "semantics": "REFERENCE_START_OF_MONTH",
+    "note": "CNH publica un punto por mes; 'fecha' es la fecha de referencia (primer día del mes), no un evento diario."
+  },
+  "contract_enums": {
+    "partitioning.type": [
+      {
+        "name": "BY_YEAR_MONTH",
+        "meaning": "Partition by year/month derived from a period date column (monthly grain)."
+      },
+      {
+        "name": "BY_DATE_DAY",
+        "meaning": "Partition by full date (daily grain)."
+      },
+      {
+        "name": "BY_COLUMNS",
+        "meaning": "Partition by explicit columns list (generic)."
+      },
+      {
+        "name": "NONE",
+        "meaning": "No partitions."
+      }
+    ]
+  },
+  "execution_note": {
+    "status": "ETL_FIRST_PASS",
+    "note": "Este contrato se ajusta para soportar un runner contract-driven, pero las pruebas de runner se difieren hasta concluir el ETL en AWS. Primero se validará de forma local (dry-run/plan) y después se integrará en Glue.",
+    "runner_tests": "DEFERRED"
+  }
+}

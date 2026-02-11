@@ -1,0 +1,127 @@
+Perfecto, así nos quitamos las limitaciones de CloudShell 👌
+Tú ya tienes la carpeta en tu máquina: `C:\Multinube\AWS\terraform_cnh_phase1` con los 5 archivos. Ahora lo único que falta es “darle vida” desde Windows.
+
+Te lo pongo paso a paso.
+
+---
+
+## 1. Instalar Terraform en Windows
+
+1. Ve a la página oficial de Terraform (HashiCorp) y descarga el ZIP para Windows (amd64).
+2. Descomprime el `terraform.exe`.
+3. Pon ese `terraform.exe` en una carpeta que esté en tu **PATH** o crea una, por ejemplo:
+
+   * `C:\terraform\terraform.exe`
+4. Agrega esa ruta al **PATH** de Windows:
+
+   * Panel de control → Sistema → Configuración avanzada → Variables de entorno → `Path` → Agregar → `C:\terraform`
+5. Abre **una nueva** terminal (PowerShell o CMD) y escribe:
+
+   ```powershell
+   terraform -version
+   ```
+
+   Si te responde con la versión, ya estamos.
+
+*(Si ya tenías Terraform instalado, mejor todavía.)*
+
+---
+
+## 2. Darle credenciales de AWS a tu máquina
+
+Como ahora no estamos en CloudShell (que ya estaba autenticado), tu Terraform local necesita saber **qué cuenta usar**.
+
+Tienes dos caminos:
+
+### Opción A – AWS CLI configurado (recomendado)
+
+1. Instala AWS CLI (si no lo tienes).
+2. Ejecuta:
+
+   ```powershell
+   aws configure
+   ```
+3. Ahí metes el **Access key** y **Secret** del usuario `dq-admin-cnh` que creaste ayer, y la región `us-east-1`.
+
+Terraform usa el mismo perfil por defecto (`default`), así que no tienes que hacer nada extra.
+
+---
+
+## 3. Ir a tu carpeta del proyecto
+
+En PowerShell:
+
+```powershell
+cd "C:\Multinube\AWS\terraform_cnh_phase1"
+```
+
+Confirma que estás ahí:
+
+```powershell
+ls
+```
+
+Deberías ver:
+
+* `versions.tf`
+* `provider.tf`
+* `variables.tf`
+* `main.tf`
+* `outputs.tf`
+* (y tu README)
+
+---
+
+## 4. Inicializar Terraform
+
+Ahora sí:
+
+```powershell
+terraform init
+```
+
+Qué debe pasar:
+
+* Terraform lee `versions.tf`
+* Descarga el provider de AWS
+* Crea la carpeta `.terraform`
+
+Si aquí te marca que la versión de Terraform es muy vieja, me dices y te paso la versión “ligera” de `versions.tf` para tu caso.
+
+---
+
+## 5. Ver qué va a crear
+
+```powershell
+terraform plan
+```
+
+Aquí deberías ver algo como “plan to add 2 resources” (el bucket de datos y el bucket de logs) con las configuraciones que pusimos.
+
+---
+
+## 6. Crear en AWS
+
+Si el plan se ve bien:
+
+```powershell
+terraform apply
+```
+
+Te va a preguntar `yes/no` → escribes `yes`.
+
+Cuando termine te debería mostrar los **outputs** que definimos:
+
+* nombre del bucket principal
+* nombre del bucket de logs
+* región
+
+---
+
+Con eso ya tendrías:
+
+* tu repo local
+* tu infraestructura creada desde código
+* y mañana ya le podemos empezar a meter Glue / IAM o empacar esto para otra cuenta.
+
+Si en el `terraform init` te dice algo de versión, me pasas el mensaje y te ajusto el `versions.tf` para tu Windows.

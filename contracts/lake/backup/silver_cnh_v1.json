@@ -1,0 +1,83 @@
+{
+  "domain": "CNH",
+  "stage": "SILVER",
+  "contract_type": "DATA_LAKE_CONTRACT",
+  "version": "v1",
+  "description": "Unificación diaria oil + gas, reglas de negocio y limpieza para Silver.",
+  "inputs": [
+    {
+      "ref_table": "bronze.oil_production",
+      "alias": "oil"
+    },
+    {
+      "ref_table": "bronze.gas_production",
+      "alias": "gas"
+    }
+  ],
+  "target": {
+    "dataset": "silver",
+    "table": "produccion_diaria_unificada",
+    "partitioning": {
+      "type": "BY_DATE",
+      "column": "fecha"
+    },
+    "clustering": [
+      "campo",
+      "operador"
+    ]
+  },
+  "join": {
+    "type": "FULL_OUTER",
+    "keys": [
+      "fecha",
+      "cuenca",
+      "ubicacion",
+      "campo",
+      "operador"
+    ]
+  },
+  "transformations": {
+    "fecha": "COALESCE(oil.fecha, gas.fecha)",
+    "cuenca": "COALESCE(oil.cuenca, gas.cuenca)",
+    "ubicacion": "COALESCE(oil.ubicacion, gas.ubicacion)",
+    "campo": "COALESCE(oil.campo, gas.campo)",
+    "operador": "COALESCE(oil.operador, gas.operador)",
+    "petroleo_mbd": "COALESCE(oil.petroleo_mbd, 0)",
+    "liquidos_mbd": "COALESCE(oil.liquidos_mbd, 0)",
+    "condensado_mbd": "COALESCE(oil.condensado_mbd, 0)",
+    "gas_mmpcd": "COALESCE(gas.gas_natural_sin_nitrogeno_mmpcd, 0)",
+    "nitrogeno_mmpcd": "COALESCE(gas.nitrogeno_mmpcd, 0)",
+    "total_liquidos_equivalentes": "COALESCE(oil.petroleo_mbd, 0) + COALESCE(oil.condensado_mbd, 0)"
+  },
+  "business_rules": {
+    "fecha_range": {
+      "min": "1960-01-01",
+      "max": "2025-01-01"
+    },
+    "ubicacion_allowed": [
+      "Terrestre",
+      "Aguas someras"
+    ],
+    "filter_zero_values": {
+      "columns": [
+        "petroleo_mbd",
+        "liquidos_mbd",
+        "condensado_mbd"
+      ],
+      "logic": "exclude_only_if_value_is_zero_and_not_historic",
+      "historic_threshold_year": 1975
+    },
+    "primary_key": [
+      "fecha",
+      "cuenca",
+      "ubicacion",
+      "campo",
+      "operador"
+    ]
+  },
+  "data_quality_rules": {
+    "check_uniqueness_on_pk": true,
+    "reject_negative_measures": true,
+    "log_table": "dq.dq_run_log_silver"
+  }
+}

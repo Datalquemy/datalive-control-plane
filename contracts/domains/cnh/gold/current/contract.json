@@ -1,0 +1,163 @@
+{
+  "domain": "CNH",
+  "stage": "GOLD",
+  "contract_type": "DATA_LAKE_CONTRACT",
+  "version": "v3.0",
+  "description": "Capa Gold para consumo BI/semántica basada en producción mensual unificada (oil + gas). Define marts mensuales y anuales, reglas de agregación correctas para tasas vs volúmenes, y metadatos runner-ready (sin ejecutar runner en esta fase).",
+  "source": {
+    "ref_table": "silver.production_unified_monthly",
+    "grain": "monthly",
+    "grain_note": "CNH publica datos mensuales; 'fecha' es la fecha de referencia (primer día del mes), no es granularidad diaria real."
+  },
+  "consumption": {
+    "layer": "BI_EXECUTIVE",
+    "tools": [
+      "Power BI",
+      "Looker Studio"
+    ],
+    "audience": [
+      "Ejecutivo",
+      "Planeación",
+      "Operaciones"
+    ]
+  },
+  "semantic_functions": {
+    "DAYS_IN_MONTH(fecha)": "Función semántica. El motor define la implementación (Spark/SQL). Debe devolver días calendario del mes de 'fecha'.",
+    "PCT_CHANGE_YOY(x)": "Función semántica. Definición: ((x - LAG(x,1 año)) / NULLIF(LAG(x,1 año),0)) * 100."
+  },
+  "views": {
+    "monthly": {
+      "description": "Mart mensual (tasa total del mes por segmento). Suma de tasas dentro del mismo mes/segmento es válida como 'total rate' del segmento.",
+      "grain": "monthly",
+      "target_table": "gold.resumen_produccion_mensual",
+      "group_by": [
+        "anio",
+        "mes",
+        "cuenca",
+        "ubicacion",
+        "operador"
+      ],
+      "measures": {
+        "total_petroleo_mbd": "SUM(petroleo_mbd)",
+        "total_gas_mmpcd": "SUM(gas_mmpcd)",
+        "total_condensado_mbd": "SUM(condensado_mbd)",
+        "total_liquidos_equivalentes_mbd": "SUM(total_liquidos_equivalentes)"
+      },
+      "window_kpis": [
+        "MoM"
+      ],
+      "notes": "Vista principal para dashboards ejecutivos (cortes mensuales).",
+      "partitioning": {
+        "type": "BY_YEAR_MONTH",
+        "column": "fecha",
+        "extra": {
+          "year_column": "anio",
+          "month_column": "mes"
+        }
+      },
+      "incremental": {
+        "watermark_column": "fecha",
+        "mode": "REPLACE_MONTH",
+        "lookback_months": 6,
+        "note": "Gold monthly mart se puede recalcular por meses recientes."
+      }
+    },
+    "annual": {
+      "description": "Mart anual. Prohíbe SUM(tasas) a través del tiempo. Entrega (A) promedio anual de tasa y (B) volumen anual derivado por días del mes.",
+      "grain": "annual",
+      "target_table": "gold.resumen_produccion_anual",
+      "group_by": [
+        "anio",
+        "cuenca",
+        "ubicacion",
+        "operador"
+      ],
+      "derived_columns": {
+        "days_in_month": "DAYS_IN_MONTH(fecha)"
+      },
+      "measures": {
+        "avg_petroleo_mbd": "AVG(petroleo_mbd)",
+        "avg_gas_mmpcd": "AVG(gas_mmpcd)",
+        "avg_condensado_mbd": "AVG(condensado_mbd)",
+        "vol_petroleo_mmb": "SUM(petroleo_mbd * days_in_month) / 1000",
+        "vol_condensado_mmb": "SUM(condensado_mbd * days_in_month) / 1000",
+        "vol_gas_bcf": "SUM(gas_mmpcd * days_in_month) / 1000"
+      },
+      "window_kpis": [
+        "YoY"
+      ],
+      "extra_kpis": {
+        "yoy_avg_petroleo_pct": "PCT_CHANGE_YOY(avg_petroleo_mbd)",
+        "yoy_avg_gas_pct": "PCT_CHANGE_YOY(avg_gas_mmpcd)"
+      },
+      "notes": [
+        "mbd = miles de barriles diarios (tasa). mmpcd = millones de pies cúbicos diarios (tasa).",
+        "vol_petroleo_mmb = millones de barriles (volumen anual derivado). vol_gas_bcf = billones de pies cúbicos (volumen anual derivado)."
+      ],
+      "partitioning": {
+        "type": "BY_COLUMNS",
+        "columns": [
+          "anio"
+        ],
+        "note": "Partición anual por año."
+      },
+      "incremental": {
+        "watermark_column": "anio",
+        "mode": "REPLACE_YEAR",
+        "lookback_years": 2,
+        "note": "Mart anual se recalcula por años recientes cuando se corrigen meses."
+      }
+    }
+  },
+  "gold_ml_placeholder": {
+    "description": "Futura capa Gold-ML (Feature Store) derivada de la producción mensual Silver.",
+    "status": "planned",
+    "expected_grain": "monthly_with_rolling_features",
+    "granularity_note": "Features derivadas de ventanas móviles sobre producción mensual (ej. promedio 3m, tendencia 6m).",
+    "source": "silver.production_unified_monthly",
+    "features_expected": [
+      "produccion_mes_anterior",
+      "promedio_3m_petroleo",
+      "promedio_3m_gas",
+      "tendencia_6m_petroleo",
+      "variacion_pct_petroleo",
+      "variacion_pct_gas",
+      "mes",
+      "trimestre",
+      "operador_encoded"
+    ],
+    "purpose": "Entrenamiento de modelos de predicción de producción (Spark MLlib, Scikit-learn, MLflow)."
+  },
+  "contract_name": "Gold BI Semantic Contract (Marts)",
+  "time": {
+    "grain": "MONTH",
+    "column": "fecha",
+    "semantics": "REFERENCE_START_OF_MONTH",
+    "note": "Este contrato Gold asume inputs mensuales; las agregaciones sobre tiempo deben respetar semántica de tasa (mbd/mmpcd) vs volumen."
+  },
+  "contract_enums": {
+    "partitioning.type": [
+      {
+        "name": "BY_YEAR_MONTH",
+        "meaning": "Partition by year/month derived from a period date column (monthly grain)."
+      },
+      {
+        "name": "BY_DATE_DAY",
+        "meaning": "Partition by full date (daily grain)."
+      },
+      {
+        "name": "BY_COLUMNS",
+        "meaning": "Partition by explicit columns list (generic)."
+      },
+      {
+        "name": "NONE",
+        "meaning": "No partitions."
+      }
+    ]
+  },
+  "execution_note": {
+    "status": "ETL_FIRST_PASS",
+    "note": "Contrato preparado para ejecución contract-driven, pero pruebas de runner se difieren hasta concluir el ETL en AWS. Primero se validará de forma local (dry-run/plan) y después se integrará en Glue.",
+    "runner_tests": "DEFERRED"
+  }
+}

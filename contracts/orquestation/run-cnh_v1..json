@@ -1,0 +1,48 @@
+{
+  "domain": "CNH",
+  "contract_type": "RUN_CONTRACT",
+  "version": "v1",
+  "description": "Definición de pipelines y orden de ejecución por stage y nube.",
+  "clouds": [
+    "aws",
+    "gcp",
+    "azure"
+  ],
+  "pipeline": [
+    {
+      "step": 1,
+      "name": "bronze_load",
+      "contracts": [
+        "bronze_data_contract_cnh_v1.json"
+      ]
+    },
+    {
+      "step": 2,
+      "name": "silver_transform",
+      "contracts": [
+        "silver_data_contract_cnh_v1.json"
+      ]
+    },
+    {
+      "step": 3,
+      "name": "gold_aggregate",
+      "contracts": [
+        "gold_data_contract_cnh_v1.json"
+      ]
+    },
+    {
+      "step": 4,
+      "name": "dq_checks",
+      "contracts": [
+        "dq_data_contract_cnh_v1.json"
+      ]
+    }
+  ],
+  "execution": {
+    "mode": "INCREMENTAL_OR_FULL_TODO",
+    "default_schedule": "0 3 * * *",
+    "parameters": {
+      "run_date": "TODAY_OR_OVERRIDE"
+    }
+  }
+}

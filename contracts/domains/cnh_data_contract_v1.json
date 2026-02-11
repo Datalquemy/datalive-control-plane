@@ -1,0 +1,106 @@
+{
+  "domain": "CNH",
+  "contract_type": "DOMAIN_DATA_CONTRACT",
+  "version": "v1",
+  "description": "Contrato de dominio para producción de hidrocarburos CNH (oil & gas).",
+  "grain": [
+    "fecha",
+    "cuenca",
+    "ubicacion",
+    "campo",
+    "operador"
+  ],
+  "time": {
+    "date_column": "fecha",
+    "calendar_levels": [ "day", "month", "year" ]
+  },
+  "dimensions": {
+    "fecha": {
+      "type": "DATE",
+      "description": "Fecha del registro de producción."
+    },
+    "cuenca": {
+      "type": "STRING",
+      "description": "Nombre de la cuenca petrolera."
+    },
+    "ubicacion": {
+      "type": "STRING",
+      "description": "Ubicación física del activo (Terrestre, Aguas someras, etc.)."
+    },
+    "campo": {
+      "type": "STRING",
+      "description": "Nombre del campo productor."
+    },
+    "operador": {
+      "type": "STRING",
+      "description": "Operador responsable del campo."
+    }
+  },
+  "measures": {
+    "petroleo_mbd": {
+      "type": "NUMERIC",
+      "agg": "sum",
+      "unit": "MBD",
+      "description": "Producción diaria de petróleo en miles de barriles por día.",
+      "null_as": 0
+    },
+    "liquidos_mbd": {
+      "type": "NUMERIC",
+      "agg": "sum",
+      "unit": "MBD",
+      "description": "Líquidos totales producidos.",
+      "null_as": 0
+    },
+    "condensado_mbd": {
+      "type": "NUMERIC",
+      "agg": "sum",
+      "unit": "MBD",
+      "description": "Producción de condensado.",
+      "null_as": 0
+    },
+    "gas_mmpcd": {
+      "type": "NUMERIC",
+      "agg": "sum",
+      "unit": "MMPCD",
+      "description": "Producción de gas natural sin nitrógeno.",
+      "null_as": 0
+    },
+    "nitrogeno_mmpcd": {
+      "type": "NUMERIC",
+      "agg": "sum",
+      "unit": "MMPCD",
+      "description": "Producción de nitrógeno asociado.",
+      "null_as": 0
+    }
+  },
+  "business_rules": {
+    "fecha_range": {
+      "min": "1960-01-01",
+      "max": "2025-01-01"
+    },
+    "ubicacion_allowed": [
+      "Terrestre",
+      "Aguas someras"
+    ],
+    "no_negative_measures": [
+      "petroleo_mbd",
+      "liquidos_mbd",
+      "condensado_mbd",
+      "gas_mmpcd",
+      "nitrogeno_mmpcd"
+    ],
+    "primary_key": [
+      "fecha",
+      "cuenca",
+      "ubicacion",
+      "campo",
+      "operador"
+    ]
+  },
+  "default_gold_views": [
+    "daily",
+    "monthly",
+    "annual"
+  ]
+}
+

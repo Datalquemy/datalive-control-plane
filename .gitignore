@@ -1,0 +1,22 @@
+# OSeditor
+.DS_Store
+Thumbs.db
+.vscode
+
+# secrets (doble seguro)
+secrets_local
+profiles.yml
+.key
+.pem
+.p12
+secret
+credential
+
+# runtime basura
+logs
+target
+dbt_packages
+.venv
+venv
+__pycache__
+.pyc

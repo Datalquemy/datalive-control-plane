@@ -1,0 +1,52 @@
+# 1. Clona tfenv (gestor de versiones de Terraform)
+git clone https://github.com/tfutils/tfenv.git ~/.tfenv
+
+# 2. Crea el directorio bin si no existe
+mkdir ~/bin
+
+# 3. Crea enlaces simbólicos para que tfenv esté en tu PATH
+ln -s ~/.tfenv/bin/* ~/bin/
+
+# 4. Instala una versión de Terraform (ejemplo 1.5.7)
+tfenv install 1.5.7
+
+# 5. Usa esa versión
+tfenv use 1.5.7
+
+# 6. Verifica que terraform está listo:
+terraform --version
+
+
+Perfecto, Dr. Emmanuel 👌 — el mensaje es normal y esperado:
+nuestro versions.tf dice que se requiere Terraform >= 1.6.0, y tú instalaste la 1.5.7 (una versión anterior).
+
+Esto se soluciona fácil con tfenv, ya que justo sirve para cambiar de versión.
+
+🚀 Corrige así (sin borrar nada):
+
+Desde CloudShell ejecuta:
+
+# Instala una versión más reciente (por ejemplo la 1.7.5)
+tfenv install 1.7.5
+
+# Actívala como predeterminada
+tfenv use 1.7.5
+
+# Verifica
+terraform --version
+
+
+Deberías ver algo como:
+
+Terraform v1.7.5
+on linux_amd64
+
+
+Luego vuelve a correr:
+
+terraform init
+
+
+Y ya debe inicializar sin errores 💪
+
+¿Quieres que, apenas se complete el init, te diga cómo interpretar el resultado de ese comando (los bloques que aparecen)?
